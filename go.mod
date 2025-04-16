@@ -1,4 +1,4 @@
-module github.com/Yandex-Practicum/go-db-sql-final
+module github.com/hive-bootcamp/go-db-sql-final
 
 go 1.21
 
