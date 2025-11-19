@@ -3,6 +3,7 @@ package main
 import (
 	"database/sql"
 	"fmt"
+	"log"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -97,76 +98,81 @@ func (s ParcelService) Delete(number int) error {
 }
 
 func main() {
-	// настройте подключение к БД
 
-	store := // создайте объект ParcelStore функцией NewParcelStore
+	db, err := sql.Open("sqlite", "tracker.db")
+	if err != nil {
+		log.Fatalf("failed open db: %v", err)
+	}
+
+	defer func() {
+		if cerr := db.Close(); cerr != nil {
+			log.Printf("db close error: %v", cerr)
+		}
+	}()
+
+	store := NewParcelStore(db)
+
+	if err := store.CreateTableIfNotExists(); err != nil {
+		log.Fatalf("failed create table: %v", err)
+	}
+
 	service := NewParcelService(store)
 
-	// регистрация посылки
 	client := 1
 	address := "Псков, д. Пушкина, ул. Колотушкина, д. 5"
 	p, err := service.Register(client, address)
 	if err != nil {
-		fmt.Println(err)
+		fmt.Println("register error:", err)
 		return
 	}
 
-	// изменение адреса
 	newAddress := "Саратов, д. Верхние Зори, ул. Козлова, д. 25"
 	err = service.ChangeAddress(p.Number, newAddress)
 	if err != nil {
-		fmt.Println(err)
-		return
+		fmt.Println("change address error:", err)
+
 	}
 
-	// изменение статуса
 	err = service.NextStatus(p.Number)
 	if err != nil {
-		fmt.Println(err)
+		fmt.Println("next status error:", err)
 		return
 	}
 
-	// вывод посылок клиента
 	err = service.PrintClientParcels(client)
 	if err != nil {
-		fmt.Println(err)
+		fmt.Println("print parcels error:", err)
 		return
 	}
 
-	// попытка удаления отправленной посылки
 	err = service.Delete(p.Number)
 	if err != nil {
-		fmt.Println(err)
-		return
+		fmt.Println("delete error (expected for non-registered):", err)
+	} else {
+		fmt.Println("deleted sent parcel (unexpected)")
 	}
 
-	// вывод посылок клиента
-	// предыдущая посылка не должна удалиться, т.к. её статус НЕ «зарегистрирована»
 	err = service.PrintClientParcels(client)
 	if err != nil {
-		fmt.Println(err)
+		fmt.Println("print parcels error:", err)
 		return
 	}
 
-	// регистрация новой посылки
-	p, err = service.Register(client, address)
+	p2, err := service.Register(client, address)
 	if err != nil {
-		fmt.Println(err)
+		fmt.Println("register error:", err)
 		return
 	}
 
-	// удаление новой посылки
-	err = service.Delete(p.Number)
+	err = service.Delete(p2.Number)
 	if err != nil {
-		fmt.Println(err)
+		fmt.Println("delete error (shouldn't happen):", err)
 		return
 	}
 
-	// вывод посылок клиента
-	// здесь не должно быть последней посылки, т.к. она должна была успешно удалиться
 	err = service.PrintClientParcels(client)
 	if err != nil {
-		fmt.Println(err)
+		fmt.Println("print parcels error:", err)
 		return
 	}
 }
